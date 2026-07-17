@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>拼豆像素图生成器 Pro</title>
+    <style>
+        :root {
+            --bg: #fdf6f0; --card-bg: #ffffff; --text: #3e3232; --text-secondary: #6b5e5e;
+            --accent: #e8876b; --accent-hover: #d47258; --border: #e8ddd5;
+            --shadow: 0 2px 16px rgba(60,30,10,0.08); --radius: 16px; --radius-sm: 10px;
+            --font: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
+            --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #1e1a18; --card-bg: #2a2422; --text: #e8dcd4; --text-secondary: #b8a99e;
+                --accent: #f0987a; --accent-hover: #e8876b; --border: #3d3530;
+                --shadow: 0 2px 20px rgba(0,0,0,0.3);
+            }
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: var(--font); background: var(--bg); color: var(--text);
+            min-height: 100vh; line-height:1.6; -webkit-tap-highlight-color: transparent;
+            -webkit-font-smoothing: antialiased; padding-bottom: 60px;
+        }
+        .header { text-align: center; padding: 20px 20px 8px; user-select: none; }
+        .header .logo {
+            font-size: 1.8rem; font-weight: 700; letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #f0987a, #e06090, #c070d0);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text; display: inline-block; margin-bottom: 2px;
+        }
+        .header .subtitle { font-size: 0.85rem; color: var(--text-secondary); font-weight: 400; }
+        .app-container {
+            max-width: 1500px; margin: 0 auto; padding: 10px 20px 40px;
+            display: grid; grid-template-columns: 380px 1fr; gap: 20px; align-items: start;
+        }
+        @media (max-width: 1000px) { .app-container { grid-template-columns: 1fr; padding: 10px 12px 40px; gap: 14px; } }
+        .card {
+            background: var(--card-bg); border-radius: var(--radius); padding: 22px 20px;
+            box-shadow: var(--shadow); border: 1px solid var(--border); transition: var(--transition);
+        }
+        .card h3 { font-size: 0.95rem; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; letter-spacing: -0.01em; }
+        .card h3 .icon { font-size: 1.2rem; }
+        .upload-zone {
+            border: 2px dashed var(--border); border-radius: var(--radius-sm); padding: 24px 16px;
+            text-align: center; cursor: pointer; transition: var(--transition); position: relative;
+            background: var(--bg);
+        }
+        .upload-zone:hover, .upload-zone.drag-over { border-color: var(--accent); background: #fff5f2; }
+        @media (prefers-color-scheme: dark) { .upload-zone:hover, .upload-zone.drag-over { background: #2f2522; } }
+        .upload-zone .upload-icon { font-size: 2.5rem; display: block; margin-bottom: 8px; pointer-events: none; }
+        .upload-zone .upload-text { font-size: 0.85rem; color: var(--text-secondary); margin: 0; pointer-events: none; }
+        .btn-upload {
+            display: inline-block; margin-top: 8px; background: var(--accent); color: #fff;
+            padding: 8px 20px; border-radius: 30px; font-weight: 600; font-size: 0.85rem;
+            cursor: pointer; border: none; transition: var(--transition); text-decoration: none;
+            user-select: none; -webkit-tap-highlight-color: transparent;
+        }
+        .btn-upload:hover { background: var(--accent-hover); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(220,100,70,0.35); }
+        .upload-zone .hint { font-size: 0.7rem; color: #b0a098; margin-top: 6px; pointer-events: none; }
+        .file-input-hidden {
+            position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+            overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+            opacity: 0; pointer-events: none;
+        }
+        .preview-thumb { width: 100%; max-height: 150px; object-fit: contain; border-radius: var(--radius-sm); margin-top: 10px; display: none; border: 1px solid var(--border); background: #fafafa; }
+        .preview-thumb.visible { display: block; }
+        .control-group { margin-bottom: 12px; }
+        .control-group label { display: block; font-weight: 600; font-size: 0.8rem; margin-bottom: 4px; color: var(--text); letter-spacing: -0.01em; }
+        .control-group .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .control-group input[type="range"] { flex: 1; min-width: 100px; accent-color: var(--accent); height: 6px; cursor: pointer; }
+        .control-group .val { font-weight: 700; font-size: 0.85rem; min-width: 38px; text-align: center; color: var(--accent); }
+        .control-group select {
+            width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+            font-family: var(--font); font-size: 0.85rem; background: var(--bg); color: var(--text);
+            cursor: pointer; appearance: none; -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M6 8L1 3h10z' fill='%236b5e5e'/%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px;
+        }
+        .size-presets, .color-reduction-group, .ruler-interval-presets { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+        .size-preset, .color-reduction-btn, .ruler-interval-btn {
+            padding: 4px 10px; border-radius: 15px; font-size: 0.7rem; cursor: pointer;
+            border: 1px solid var(--border); background: var(--bg); color: var(--text-secondary);
+            transition: var(--transition); font-family: var(--font);
+        }
+        .size-preset:hover, .color-reduction-btn:hover, .ruler-interval-btn:hover,
+        .size-preset.active, .color-reduction-btn.active, .ruler-interval-btn.active {
+            border-color: var(--accent); color: var(--accent); background: #fff5f2;
+        }
+        .toggle-row { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; cursor: pointer; user-select: none; font-weight: 500; margin-top: 4px; }
+        .toggle-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+        .btn { display: inline-flex; align-items: center; gap: 5px; padding: 9px 18px; border-radius: 30px; font-weight: 600; font-size: 0.85rem; cursor: pointer; border: none; transition: var(--transition); font-family: var(--font); }
+        .btn-primary { background: var(--accent); color: #fff; width: 100%; justify-content: center; }
+        .btn-primary:hover { background: var(--accent-hover); box-shadow: 0 4px 14px rgba(220,100,70,0.35); transform: translateY(-1px); }
+        .btn-outline { background: transparent; border: 1.5px solid var(--border); color: var(--text); }
+        .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+        .btn-sm { padding: 6px 12px; font-size: 0.75rem; border-radius: 20px; }
+        .btn-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+        .ruler-settings { background: var(--bg); border-radius: var(--radius-sm); padding: 12px 14px; margin-top: 4px; border: 1px dashed var(--border); }
+        .ruler-settings .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+        .preview-area { display: flex; flex-direction: column; gap: 16px; }
+        .canvas-wrapper {
+            background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow);
+            border: 1px solid var(--border); padding: 16px; display: flex; justify-content: center;
+            align-items: center; overflow: auto; -webkit-overflow-scrolling: touch; min-height: 300px;
+        }
+        .canvas-wrapper canvas { display: block; max-width: 100%; height: auto; image-rendering: auto; border-radius: 4px; }
+        .canvas-placeholder { text-align: center; color: #c5b8ae; padding: 50px 20px; user-select: none; pointer-events: none; }
+        .canvas-placeholder .ph-icon { font-size: 3.5rem; display: block; margin-bottom: 10px; opacity: 0.6; }
+        .canvas-placeholder p { font-size: 0.85rem; }
+        .legend-card { grid-column: 1 / -1; }
+        .legend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; max-height: 300px; overflow-y: auto; padding-right: 4px; }
+        @media (max-width: 600px) { .legend-grid { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 4px; max-height: 250px; } }
+        .legend-item { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 8px; background: var(--bg); font-size: 0.7rem; font-weight: 500; }
+        .legend-item:hover { background: #fff5f2; }
+        .legend-swatch { width: 18px; height: 18px; border-radius: 4px; flex-shrink: 0; border: 1px solid rgba(0,0,0,0.1); }
+        .legend-info { flex: 1; min-width: 0; }
+        .legend-info .color-name { font-weight: 600; font-size: 0.7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .legend-info .color-count { font-size: 0.65rem; color: var(--text-secondary); }
+        .toast { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%) translateY(120px); background: #3e3232; color: #fff; padding: 10px 22px; border-radius: 30px; font-weight: 600; font-size: 0.8rem; z-index: 999; transition: transform 0.35s cubic-bezier(0.4,0,0.2,1); pointer-events: none; box-shadow: 0 8px 30px rgba(0,0,0,0.3); }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+        .progress-bar { display: none; width: 100%; height: 4px; background: var(--border); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+        .progress-bar.active { display: block; }
+        .progress-bar .fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.3s ease; width: 0%; }
+        .site-footer {
+            position: fixed; bottom: 0; left: 0; width: 100%; text-align: center; padding: 10px 16px;
+            background: var(--card-bg); border-top: 1px solid var(--border); color: var(--text-secondary);
+            font-size: 0.8rem; font-weight: 500; letter-spacing: 0.02em; z-index: 100;
+            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        }
+        @media (prefers-color-scheme: dark) { .site-footer { background: rgba(42,36,34,0.92); border-top: 1px solid #3d3530; color: #b8a99e; } }
+        @media (max-width: 600px) { body { padding-bottom: 50px; } .site-footer { font-size: 0.72rem; padding: 8px 12px; } .toast { bottom: 60px; } }
+        @media print {
+            .site-footer, .toast { display: none !important; }
+            body { padding-bottom: 0 !important; background: #fff !important; color: #000 !important; font-size: 12px; }
+            .header, .card:not(.print-card), .btn-row, .upload-zone, .control-group,
+            .toggle-row, .canvas-placeholder, .legend-card, .preview-thumb, .btn,
+            .size-presets, .color-reduction-group, .progress-bar { display: none !important; }
+            .app-container { display: block !important; max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+            .canvas-wrapper { box-shadow: none !important; border: none !important; padding: 0 !important; background: #fff !important; page-break-inside: avoid; overflow: visible !important; }
+            .canvas-wrapper canvas { max-width: 100%; height: auto; }
+            .print-only-info { display: block !important; text-align: center; font-size: 10px; color: #666; margin-top: 6px; page-break-inside: avoid; }
+            @page { margin: 8mm; size: auto; }
+        }
+        .print-only-info { display: none; }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #d0c5bb; border-radius: 10px; }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+        .card { animation: fadeInUp 0.5s ease forwards; }
+        .card:nth-child(2) { animation-delay: 0.08s; }
+        .card:nth-child(3) { animation-delay: 0.14s; }
+    </style>
+</head>
+<body>
+<div class="header">
+    <span class="logo">🧩 拼豆像素图生成器 Pro</span>
+    <p class="subtitle">支持大尺寸 · 智能减色 · 图片内嵌标尺 · 218色</p>
+</div>
+
+<div class="app-container">
+    <div class="card" id="controlPanel">
+        <h3><span class="icon">⚙️</span> 设置面板</h3>
+        <div class="upload-zone" id="uploadZone">
+            <span class="upload-icon">📸</span>
+            <p class="upload-text">点击按钮或拖拽照片到此处</p>
+            <label class="btn-upload" for="fileInput">选择照片</label>
+            <input type="file" id="fileInput" accept="image/*" class="file-input-hidden">
+            <p class="hint">支持 JPG / PNG / WEBP / 推荐高质量图片</p>
+        </div>
+        <img class="preview-thumb" id="previewThumb" alt="预览">
+
+        <div class="control-group" style="margin-top:12px;">
+            <label>🔢 拼豆宽度（珠子数）</label>
+            <div class="row">
+                <input type="range" id="beadWidth" min="16" max="200" value="64" step="1">
+                <span class="val" id="beadWidthVal">64</span>
+            </div>
+            <div class="size-presets" id="sizePresets">
+                <button class="size-preset" data-width="32">32</button>
+                <button class="size-preset" data-width="48">48</button>
+                <button class="size-preset active" data-width="64">64</button>
+                <button class="size-preset" data-width="96">96</button>
+                <button class="size-preset" data-width="128">128</button>
+                <button class="size-preset" data-width="150">150</button>
+                <button class="size-preset" data-width="200">200</button>
+            </div>
+        </div>
+        <div class="control-group">
+            <label>📐 自动计算高度</label>
+            <div class="row">
+                <span style="font-size:0.8rem;color:var(--text-secondary);">高度：</span>
+                <span class="val" id="beadHeightVal" style="color:var(--text-secondary);">--</span>
+                <span style="font-size:0.7rem;color:#b0a098;">颗珠子</span>
+                <span style="font-size:0.7rem;color:#b0a098;margin-left:4px;">总计：<strong id="totalBeadsVal">--</strong></span>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>🎨 颜色数量限制（智能减色）</label>
+            <div class="color-reduction-group" id="colorReductionGroup">
+                <button class="color-reduction-btn" data-colors="24">24色</button>
+                <button class="color-reduction-btn" data-colors="48">48色</button>
+                <button class="color-reduction-btn" data-colors="96">96色</button>
+                <button class="color-reduction-btn active" data-colors="218">全部218色</button>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>🔍 预览格子大小</label>
+            <div class="row">
+                <input type="range" id="cellSize" min="4" max="30" value="12" step="1">
+                <span class="val" id="cellSizeVal">12</span>
+                <span style="font-size:0.7rem;color:#b0a098;">px</span>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label class="toggle-row">
+                <input type="checkbox" id="embedRuler">
+                <span>📏 在生成的图片内嵌行列标尺</span>
+            </label>
+            <div class="ruler-settings" id="rulerSettings" style="display:none;">
+                <label style="font-size:0.75rem;font-weight:600;margin-bottom:4px;">标记间隔：</label>
+                <div class="ruler-interval-presets" id="rulerIntervalPresets">
+                    <button class="ruler-interval-btn" data-interval="1">每格标记</button>
+                    <button class="ruler-interval-btn" data-interval="5">每5格</button>
+                    <button class="ruler-interval-btn active" data-interval="10">每10格</button>
+                    <button class="ruler-interval-btn" data-interval="20">每20格</button>
+                </div>
+                <div class="row" style="margin-top:6px;">
+                    <span style="font-size:0.7rem;color:var(--text-secondary);">标尺背景：</span>
+                    <select id="rulerBgColor" style="width:auto;flex:1;min-width:80px;">
+                        <option value="white" selected>白色</option>
+                        <option value="light">浅灰</option>
+                        <option value="dark">深灰</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label class="toggle-row"><input type="checkbox" id="showGrid" checked><span>显示网格线</span></label>
+            <label class="toggle-row"><input type="checkbox" id="showNumbers"><span>显示颜色编号</span></label>
+            <label class="toggle-row"><input type="checkbox" id="ditherMode"><span>抖动处理</span></label>
+            <label class="toggle-row"><input type="checkbox" id="edgeEnhance"><span>边缘增强</span></label>
+        </div>
+
+        <div class="progress-bar" id="progressBar"><div class="fill" id="progressFill"></div></div>
+
+        <div class="btn-row" style="margin-top:8px;">
+            <button class="btn btn-primary" id="btnGenerate" type="button">✨ 生成像素图</button>
+        </div>
+        <div class="btn-row" style="margin-top:6px;">
+            <button class="btn btn-outline btn-sm" id="btnDownload" type="button">💾 下载PNG</button>
+            <button class="btn btn-outline btn-sm" id="btnPrint" type="button">🖨️ 打印</button>
+            <button class="btn btn-outline btn-sm" id="btnReset" type="button">🔄 重置</button>
+        </div>
+    </div>
+
+    <div class="preview-area">
+        <div class="canvas-wrapper" id="canvasWrapper">
+            <div class="canvas-placeholder" id="placeholder">
+                <span class="ph-icon">🖼️</span>
+                <p>上传照片后<br>点击「生成像素图」即可预览</p>
+            </div>
+            <canvas id="outputCanvas" style="display:none;"></canvas>
+        </div>
+        <div class="print-only-info" id="printInfo">拼豆像素图 · 每个格子代表一颗拼豆珠子 · 格子内数字为颜色编号</div>
+    </div>
+
+    <div class="card legend-card" id="legendCard" style="display:none;">
+        <h3><span class="icon">🎨</span> 颜色图例 & 材料清单</h3>
+        <div class="legend-grid" id="legendGrid"></div>
+        <p style="font-size:0.7rem;color:var(--text-secondary);margin-top:6px;text-align:center;">💡 编号为色号 · 不同批次颜色可能略有差异</p>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<footer class="site-footer">Copyright © 2026 葉灬孒 版权所有 &nbsp; 疑问+Q 3201485906</footer>
+
+<script>
+(function() {
+    // DOM 元素
+    const uploadZone = document.getElementById('uploadZone');
+    const fileInput = document.getElementById('fileInput');
+    const previewThumb = document.getElementById('previewThumb');
+    const outputCanvas = document.getElementById('outputCanvas');
+    const placeholder = document.getElementById('placeholder');
+    const beadWidthSlider = document.getElementById('beadWidth');
+    const beadWidthVal = document.getElementById('beadWidthVal');
+    const beadHeightVal = document.getElementById('beadHeightVal');
+    const totalBeadsVal = document.getElementById('totalBeadsVal');
+    const cellSizeSlider = document.getElementById('cellSize');
+    const cellSizeVal = document.getElementById('cellSizeVal');
+    const embedRulerCheck = document.getElementById('embedRuler');
+    const rulerSettings = document.getElementById('rulerSettings');
+    const rulerIntervalPresets = document.getElementById('rulerIntervalPresets');
+    const rulerBgColorSelect = document.getElementById('rulerBgColor');
+    const showGridCheck = document.getElementById('showGrid');
+    const showNumbersCheck = document.getElementById('showNumbers');
+    const ditherModeCheck = document.getElementById('ditherMode');
+    const edgeEnhanceCheck = document.getElementById('edgeEnhance');
+    const btnGenerate = document.getElementById('btnGenerate');
+    const btnDownload = document.getElementById('btnDownload');
+    const btnPrint = document.getElementById('btnPrint');
+    const btnReset = document.getElementById('btnReset');
+    const legendCard = document.getElementById('legendCard');
+    const legendGrid = document.getElementById('legendGrid');
+    const printInfo = document.getElementById('printInfo');
+    const toast = document.getElementById('toast');
+    const progressBar = document.getElementById('progressBar');
+    const progressFill = document.getElementById('progressFill');
+    const sizePresets = document.getElementById('sizePresets');
+    const colorReductionGroup = document.getElementById('colorReductionGroup');
+
+    // 状态
+    let uploadedImage = null;
+    let currentBeadWidth = 64;
+    let currentBeadHeight = 64;
+    let currentCellSize = 12;
+    let currentRulerInterval = 10;
+    let maxColors = 218;
+    let colorMap = null;
+    let colorUsage = null;
+    let isProcessing = false;
+
+    // 最新218色
+    const FULL_BEAD_COLORS = [
+        { id: 'A1', name: '奶油白', rgb: [255,253,245] }, { id: 'A2', name: '浅奶黄', rgb: [255,244,210] },
+        { id: 'A3', name: '柠檬黄', rgb: [255,241,67] }, { id: 'A4', name: '亮黄', rgb: [255,215,0] },
+        { id: 'A5', name: '橘黄', rgb: [255,179,71] }, { id: 'A6', name: '橙色', rgb: [255,140,0] },
+        { id: 'A7', name: '深橙', rgb: [255,102,0] }, { id: 'A8', name: '奶橘', rgb: [255,218,185] },
+        { id: 'A9', name: '橘红', rgb: [255,127,80] }, { id: 'A10', name: '肉色', rgb: [245,222,179] },
+        { id: 'A11', name: '米白', rgb: [253,245,230] }, { id: 'A12', name: '瓷白', rgb: [245,245,220] },
+        { id: 'A13', name: '土黄', rgb: [218,165,32] }, { id: 'A14', name: '金黄', rgb: [255,193,37] },
+        { id: 'A15', name: '番茄橙', rgb: [255,99,71] }, { id: 'A16', name: '珊瑚橙', rgb: [255,127,80] },
+        { id: 'A17', name: '香槟黄', rgb: [252,230,201] }, { id: 'A18', name: '糖色', rgb: [245,222,179] },
+        { id: 'A19', name: '嫩黄', rgb: [255,250,205] }, { id: 'A20', name: '芥末黄', rgb: [225,173,1] },
+        { id: 'A21', name: '浓黄', rgb: [255,208,102] }, { id: 'A22', name: '蜂蜜色', rgb: [245,215,10] },
+        { id: 'A23', name: '麦黄色', rgb: [212,184,149] }, { id: 'A24', name: '淡奶黄', rgb: [255,248,220] },
+        { id: 'A25', name: '亮橙色', rgb: [255,160,122] }, { id: 'A26', name: '焦糖黄', rgb: [209,138,30] },
+        { id: 'B1', name: '奶绿', rgb: [224,248,216] }, { id: 'B2', name: '浅绿', rgb: [152,251,152] },
+        { id: 'B3', name: '嫩草绿', rgb: [124,252,0] }, { id: 'B4', name: '苹果绿', rgb: [141,182,0] },
+        { id: 'B5', name: '黄绿', rgb: [154,205,50] }, { id: 'B6', name: '青柠绿', rgb: [50,205,50] },
+        { id: 'B7', name: '森林绿', rgb: [34,139,34] }, { id: 'B8', name: '深绿', rgb: [0,100,0] },
+        { id: 'B9', name: '橄榄绿', rgb: [85,107,47] }, { id: 'B10', name: '苍绿', rgb: [189,183,107] },
+        { id: 'B11', name: '草绿', rgb: [123,154,71] }, { id: 'B12', name: '牛油果绿', rgb: [86,130,3] },
+        { id: 'B13', name: '芽绿', rgb: [208,240,192] }, { id: 'B14', name: '薄荷绿', rgb: [152,255,152] },
+        { id: 'B15', name: '翠绿', rgb: [0,255,127] }, { id: 'B16', name: '海藻绿', rgb: [46,139,87] },
+        { id: 'B17', name: '墨绿', rgb: [31,79,42] }, { id: 'B18', name: '叶绿', rgb: [144,238,144] },
+        { id: 'B19', name: '春绿', rgb: [102,204,102] }, { id: 'B20', name: '夏绿', rgb: [51,153,51] },
+        { id: 'B21', name: '秋绿', rgb: [0,102,0] }, { id: 'B22', name: '冬绿', rgb: [0,51,0] },
+        { id: 'B23', name: '灰绿', rgb: [143,188,143] }, { id: 'B24', name: '青绿', rgb: [60,179,113] },
+        { id: 'B25', name: '孔雀绿', rgb: [0,168,107] }, { id: 'B26', name: '松石绿', rgb: [64,224,208] },
+        { id: 'B27', name: '碧绿', rgb: [127,255,212] }, { id: 'B28', name: '茶绿', rgb: [208,240,192] },
+        { id: 'B29', name: '薄荷', rgb: [162,224,176] }, { id: 'B30', name: '马卡龙绿', rgb: [176,229,124] },
+        { id: 'B31', name: '灰蓝绿', rgb: [94,113,106] }, { id: 'B32', name: '蓝绿', rgb: [0,158,115] },
+        { id: 'C1', name: '天蓝', rgb: [135,206,235] }, { id: 'C2', name: '湖蓝', rgb: [0,191,255] },
+        { id: 'C3', name: '水蓝', rgb: [175,219,245] }, { id: 'C4', name: '浅蓝', rgb: [173,216,230] },
+        { id: 'C5', name: '蔚蓝', rgb: [0,123,167] }, { id: 'C6', name: '淡蓝', rgb: [176,196,222] },
+        { id: 'C7', name: '清水蓝', rgb: [193,227,225] }, { id: 'C8', name: '冰川蓝', rgb: [212,240,240] },
+        { id: 'C9', name: '海蓝', rgb: [65,105,225] }, { id: 'C10', name: '宝石蓝', rgb: [30,144,255] },
+        { id: 'C11', name: '紫蓝', rgb: [72,61,139] }, { id: 'C12', name: '深蓝', rgb: [0,0,128] },
+        { id: 'C13', name: '海军蓝', rgb: [0,51,102] }, { id: 'C14', name: '鸢尾蓝', rgb: [75,75,139] },
+        { id: 'C15', name: '马卡龙蓝', rgb: [166,200,255] }, { id: 'C16', name: '灰蓝', rgb: [169,169,169] },
+        { id: 'C17', name: '灰蓝2', rgb: [178,190,181] }, { id: 'C18', name: '深灰蓝', rgb: [43,58,66] },
+        { id: 'C19', name: '蓝绿', rgb: [32,112,112] }, { id: 'C20', name: '青', rgb: [0,255,255] },
+        { id: 'C21', name: '浅青', rgb: [224,255,255] }, { id: 'C22', name: '青蓝', rgb: [47,117,181] },
+        { id: 'C23', name: '电蓝', rgb: [0,102,255] }, { id: 'C24', name: '品蓝', rgb: [0,21,255] },
+        { id: 'C25', name: '雾蓝', rgb: [196,208,224] }, { id: 'C26', name: '烟蓝', rgb: [139,155,167] },
+        { id: 'C27', name: '夜蓝', rgb: [42,42,53] }, { id: 'C28', name: '孔雀蓝', rgb: [0,136,170] },
+        { id: 'C29', name: '湛蓝', rgb: [0,119,187] },
+        { id: 'D1', name: '浅紫', rgb: [221,160,221] }, { id: 'D2', name: '薰衣草紫', rgb: [181,160,215] },
+        { id: 'D3', name: '紫罗兰', rgb: [238,130,238] }, { id: 'D4', name: '紫丁香', rgb: [200,162,200] },
+        { id: 'D5', name: '紫藤', rgb: [139,107,184] }, { id: 'D6', name: '紫袍', rgb: [93,58,123] },
+        { id: 'D7', name: '深紫', rgb: [128,0,128] }, { id: 'D8', name: '暗紫', rgb: [75,0,130] },
+        { id: 'D9', name: '葡萄紫', rgb: [79,47,79] }, { id: 'D10', name: '钴蓝', rgb: [0,71,171] },
+        { id: 'D11', name: '暮蓝', rgb: [74,93,35] }, { id: 'D12', name: '蓝紫', rgb: [138,43,226] },
+        { id: 'D13', name: '紫彩', rgb: [102,0,204] }, { id: 'D14', name: '亮紫', rgb: [155,89,182] },
+        { id: 'D15', name: '紫灰', rgb: [157,150,176] }, { id: 'D16', name: '淡雪紫', rgb: [200,162,200] },
+        { id: 'D17', name: '梅紫', rgb: [139,0,122] }, { id: 'D18', name: '绛紫', rgb: [142,68,173] },
+        { id: 'D19', name: '紫雾', rgb: [190,180,214] }, { id: 'D20', name: '丁香紫', rgb: [169,140,204] },
+        { id: 'D21', name: '天色紫', rgb: [181,164,208] }, { id: 'D22', name: '紫空', rgb: [168,160,192] },
+        { id: 'D23', name: '深紫蓝', rgb: [51,43,79] }, { id: 'D24', name: '靛蓝', rgb: [42,59,76] },
+        { id: 'D25', name: '靛青', rgb: [54,94,122] }, { id: 'D26', name: '紫褐', rgb: [92,58,50] },
+        { id: 'E1', name: '浅粉', rgb: [255,192,203] }, { id: 'E2', name: '樱花粉', rgb: [255,183,197] },
+        { id: 'E3', name: '粉红', rgb: [255,105,180] }, { id: 'E4', name: '玫红', rgb: [255,0,127] },
+        { id: 'E5', name: '桃红', rgb: [255,183,163] }, { id: 'E6', name: '珊瑚粉', rgb: [255,127,80] },
+        { id: 'E7', name: '绯红', rgb: [220,20,60] }, { id: 'E8', name: '粉肤', rgb: [255,209,220] },
+        { id: 'E9', name: '果冻粉', rgb: [255,196,203] }, { id: 'E10', name: '棉花糖粉', rgb: [255,182,193] },
+        { id: 'E11', name: '香芋粉', rgb: [232,180,184] }, { id: 'E12', name: '玫瑰粉', rgb: [255,102,178] },
+        { id: 'E13', name: '紫粉', rgb: [216,160,208] }, { id: 'E14', name: '梅粉', rgb: [199,21,133] },
+        { id: 'E15', name: '粉紫', rgb: [179,158,181] }, { id: 'E16', name: '豆沙粉', rgb: [230,168,192] },
+        { id: 'E17', name: '桃粉', rgb: [255,145,164] }, { id: 'E18', name: '蜜桃粉', rgb: [255,218,185] },
+        { id: 'E19', name: '浅洋红', rgb: [255,110,180] }, { id: 'E20', name: '胭脂', rgb: [255,0,127] },
+        { id: 'E21', name: '蔓越莓红', rgb: [199,21,133] }, { id: 'E22', name: '粉豆沙', rgb: [216,112,147] },
+        { id: 'E23', name: '灰粉', rgb: [213,181,181] }, { id: 'E24', name: '藕粉', rgb: [232,208,208] },
+        { id: 'F1', name: '淡红', rgb: [240,128,128] }, { id: 'F2', name: '红', rgb: [255,0,0] },
+        { id: 'F3', name: '深红', rgb: [139,0,0] }, { id: 'F4', name: '酒红', rgb: [128,0,32] },
+        { id: 'F5', name: '褐红', rgb: [128,0,0] }, { id: 'F6', name: '栗色', rgb: [139,69,19] },
+        { id: 'F7', name: '红棕', rgb: [160,82,45] }, { id: 'F8', name: '铁锈红', rgb: [204,85,0] },
+        { id: 'F9', name: '红砖', rgb: [205,92,92] }, { id: 'F10', name: '血红', rgb: [220,20,60] },
+        { id: 'F11', name: '暗红', rgb: [178,34,34] }, { id: 'F12', name: '草莓红', rgb: [217,43,58] },
+        { id: 'F13', name: '勃艮第红', rgb: [123,3,45] }, { id: 'F14', name: '胭脂红', rgb: [194,24,7] },
+        { id: 'F15', name: '朱红', rgb: [255,77,0] }, { id: 'F16', name: '粉红2', rgb: [255,106,106] },
+        { id: 'F17', name: '浅朱红', rgb: [255,102,102] }, { id: 'F18', name: '玫瑰红', rgb: [209,25,25] },
+        { id: 'F19', name: '紫红', rgb: [179,0,89] }, { id: 'F20', name: '粉紫红', rgb: [194,112,124] },
+        { id: 'F21', name: '灰红', rgb: [143,109,109] }, { id: 'F22', name: '樱红', rgb: [204,51,102] },
+        { id: 'F23', name: '桃花红', rgb: [223,109,109] }, { id: 'F24', name: '茶红', rgb: [123,90,90] },
+        { id: 'F25', name: '桔红', rgb: [255,69,0] },
+        { id: 'G1', name: '卡其', rgb: [195,176,145] }, { id: 'G2', name: '米卡其', rgb: [220,205,183] },
+        { id: 'G3', name: '驼色', rgb: [193,154,107] }, { id: 'G4', name: '咖啡', rgb: [111,78,55] },
+        { id: 'G5', name: '深咖', rgb: [78,52,46] }, { id: 'G6', name: '浅咖', rgb: [160,128,96] },
+        { id: 'G7', name: '栗棕', rgb: [139,90,43] }, { id: 'G8', name: '榛子棕', rgb: [123,91,58] },
+        { id: 'G9', name: '甘草棕', rgb: [60,42,32] }, { id: 'G10', name: '奶咖', rgb: [196,168,130] },
+        { id: 'G11', name: '可可棕', rgb: [123,63,0] }, { id: 'G12', name: '巧克力棕', rgb: [75,54,33] },
+        { id: 'G13', name: '土棕', rgb: [139,125,123] }, { id: 'G14', name: '米驼', rgb: [186,161,137] },
+        { id: 'G15', name: '灰棕', rgb: [160,152,138] }, { id: 'G16', name: '暖灰', rgb: [176,160,144] },
+        { id: 'G17', name: '褐棕', rgb: [107,79,79] }, { id: 'G18', name: '红棕', rgb: [158,91,76] },
+        { id: 'H1', name: '纯白', rgb: [255,255,255] }, { id: 'H2', name: '奶白', rgb: [253,245,230] },
+        { id: 'H3', name: '浅灰', rgb: [211,211,211] }, { id: 'H4', name: '中灰', rgb: [169,169,169] },
+        { id: 'H5', name: '深灰', rgb: [128,128,128] }, { id: 'H6', name: '银灰', rgb: [192,192,192] },
+        { id: 'H7', name: '黑', rgb: [0,0,0] }, { id: 'H8', name: '炭黑', rgb: [30,30,30] },
+        { id: 'H9', name: '煤灰', rgb: [77,77,77] }, { id: 'H10', name: '灰蓝', rgb: [122,139,153] },
+        { id: 'H11', name: '雾灰', rgb: [176,176,176] }, { id: 'H12', name: '瓦灰', rgb: [143,143,143] },
+        { id: 'H13', name: '钢灰', rgb: [113,121,126] }, { id: 'H14', name: '石板灰', rgb: [112,128,144] },
+        { id: 'H15', name: '珍珠白', rgb: [240,240,240] }, { id: 'H16', name: '象牙黑', rgb: [15,15,15] },
+        { id: 'H17', name: '铅灰', rgb: [105,105,105] }, { id: 'H18', name: '竹灰', rgb: [138,154,154] },
+        { id: 'H19', name: '米灰', rgb: [218,218,218] }, { id: 'H20', name: '橄榄灰', rgb: [163,154,136] },
+        { id: 'H21', name: '香草白', rgb: [248,248,248] }, { id: 'H22', name: '羊绒灰', rgb: [224,224,216] },
+        { id: 'H23', name: '水泥灰', rgb: [186,186,186] },
+        { id: 'M1', name: '薰衣草灰', rgb: [179,165,176] }, { id: 'M2', name: '藕荷', rgb: [200,180,200] },
+        { id: 'M3', name: '灰紫', rgb: [149,138,157] }, { id: 'M4', name: '紫罗兰灰', rgb: [208,197,216] },
+        { id: 'M5', name: '浅紫灰', rgb: [212,200,224] }, { id: 'M6', name: '雾紫', rgb: [168,159,172] },
+        { id: 'M7', name: '丁香灰', rgb: [196,178,192] }, { id: 'M8', name: '米紫', rgb: [200,191,200] },
+        { id: 'M9', name: '紫灰', rgb: [159,139,159] }, { id: 'M10', name: '紫丁', rgb: [200,184,200] },
+        { id: 'M11', name: '葡萄灰', rgb: [139,122,139] }, { id: 'M12', name: '兰灰', rgb: [138,122,138] },
+        { id: 'M13', name: '鼠灰', rgb: [107,90,107] }, { id: 'M14', name: '瓦紫', rgb: [123,107,123] },
+        { id: 'M15', name: '棕紫', rgb: [139,123,123] }
+    ];
+    let activeColors = [...FULL_BEAD_COLORS];
+
+    // 辅助函数
+    function detectEdges(pixels, w, h) {
+        const edges = new Array(w*h).fill(0);
+        for (let y=1; y<h-1; y++) {
+            for (let x=1; x<w-1; x++) {
+                const idx = y*w+x;
+                const c = pixels[idx];
+                let max = 0;
+                for (let dy=-1; dy<=1; dy++) {
+                    for (let dx=-1; dx<=1; dx++) {
+                        if (!dx && !dy) continue;
+                        const n = pixels[(y+dy)*w+(x+dx)];
+                        const g = Math.sqrt((c[0]-n[0])**2+(c[1]-n[1])**2+(c[2]-n[2])**2);
+                        if (g>max) max=g;
+                    }
+                }
+                edges[idx] = Math.min(1, max/128);
+            }
+        }
+        return edges;
+    }
+
+    function rgbToLab(r,g,b) {
+        let vr=r/255, vg=g/255, vb=b/255;
+        vr = vr>0.04045 ? ((vr+0.055)/1.055)**2.4 : vr/12.92;
+        vg = vg>0.04045 ? ((vg+0.055)/1.055)**2.4 : vg/12.92;
+        vb = vb>0.04045 ? ((vb+0.055)/1.055)**2.4 : vb/12.92;
+        const x=(vr*0.4124+vg*0.3576+vb*0.1805)*100,
+              y=(vr*0.2126+vg*0.7152+vb*0.0722)*100,
+              z=(vr*0.0193+vg*0.1192+vb*0.9505)*100;
+        const xn=95.047, yn=100.000, zn=108.883;
+        let vx=x/xn, vy=y/yn, vz=z/zn;
+        vx = vx>0.008856 ? vx**(1/3) : 7.787*vx+16/116;
+        vy = vy>0.008856 ? vy**(1/3) : 7.787*vy+16/116;
+        vz = vz>0.008856 ? vz**(1/3) : 7.787*vz+16/116;
+        return [116*vy-16, 500*(vx-vy), 200*(vy-vz)];
+    }
+
+    function deltaE(l1,l2) {
+        return Math.sqrt((l1[0]-l2[0])**2 + (l1[1]-l2[1])**2 + (l1[2]-l2[2])**2);
+    }
+
+    function findClosestColor(r,g,b) {
+        const sl = rgbToLab(r,g,b);
+        let min=Infinity, idx=0;
+        for (let i=0; i<activeColors.length; i++) {
+            const d = deltaE(sl, rgbToLab(...activeColors[i].rgb));
+            if (d<min) { min=d; idx=i; }
+        }
+        return idx;
+    }
+
+    function applyDithering(pixels, w, h, edgeMap) {
+        const res = new Array(w*h);
+        const err = new Array(w*h).fill().map(()=>[0,0,0]);
+        for (let y=0; y<h; y++) {
+            const range = y%2===0 ? [...Array(w).keys()] : [...Array(w).keys()].reverse();
+            for (const x of range) {
+                const i = y*w+x;
+                let [cr,cg,cb] = pixels[i];
+                cr = Math.round(Math.max(0,Math.min(255,cr+err[i][0])));
+                cg = Math.round(Math.max(0,Math.min(255,cg+err[i][1])));
+                cb = Math.round(Math.max(0,Math.min(255,cb+err[i][2])));
+                if (edgeMap && edgeMap[i]>0.5) {
+                    cr = Math.min(255, Math.round(cr*1.1));
+                    cg = Math.min(255, Math.round(cg*1.1));
+                    cb = Math.min(255, Math.round(cb*1.1));
+                }
+                const ci = findClosestColor(cr,cg,cb);
+                const [mr,mg,mb] = activeColors[ci].rgb;
+                res[i] = {r:mr, g:mg, b:mb, colorIdx:ci};
+                const qe = [cr-mr, cg-mg, cb-mb];
+                const dir = y%2===0?1:-1;
+                if (x+dir>=0 && x+dir<w) {
+                    const ni = y*w+(x+dir);
+                    err[ni][0]+=qe[0]*7/16; err[ni][1]+=qe[1]*7/16; err[ni][2]+=qe[2]*7/16;
+                }
+                if (y+1<h) {
+                    if (x-dir>=0 && x-dir<w) {
+                        const ni = (y+1)*w+(x-dir);
+                        err[ni][0]+=qe[0]*3/16; err[ni][1]+=qe[1]*3/16; err[ni][2]+=qe[2]*3/16;
+                    }
+                    const ni = (y+1)*w+x;
+                    err[ni][0]+=qe[0]*5/16; err[ni][1]+=qe[1]*5/16; err[ni][2]+=qe[2]*5/16;
+                    if (x+dir>=0 && x+dir<w) {
+                        const ni = (y+1)*w+(x+dir);
+                        err[ni][0]+=qe[0]*1/16; err[ni][1]+=qe[1]*1/16; err[ni][2]+=qe[2]*1/16;
+                    }
+                }
+            }
+        }
+        return res;
+    }
+
+    function applyDirectMatch(pixels, w, h) {
+        const res = new Array(w*h);
+        for (let i=0; i<pixels.length; i++) {
+            const ci = findClosestColor(...pixels[i]);
+            const [mr,mg,mb] = activeColors[ci].rgb;
+            res[i] = {r:mr, g:mg, b:mb, colorIdx:ci};
+        }
+        return res;
+    }
+
+    function reduceColors(pixels, w, h, target) {
+        if (target >= FULL_BEAD_COLORS.length) return [...FULL_BEAD_COLORS];
+        const cnt = {};
+        for (const p of pixels) {
+            const k = p.join(',');
+            cnt[k] = (cnt[k]||0)+1;
+        }
+        const sorted = Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,target*3).map(e=>e[0].split(',').map(Number));
+        const sel = new Set();
+        for (const c of sorted) {
+            if (sel.size>=target) break;
+            let min=Infinity, best=0;
+            for (let i=0; i<FULL_BEAD_COLORS.length; i++) {
+                if (sel.has(i)) continue;
+                const d = deltaE(rgbToLab(...c), rgbToLab(...FULL_BEAD_COLORS[i].rgb));
+                if (d<min) { min=d; best=i; }
+            }
+            sel.add(best);
+        }
+        for (const i of [FULL_BEAD_COLORS.findIndex(c=>c.id==='H1'), FULL_BEAD_COLORS.findIndex(c=>c.id==='H7')]) {
+            if (i>=0 && sel.size<target) sel.add(i);
+        }
+        return [...sel].map(i=>FULL_BEAD_COLORS[i]);
+    }
+
+    function processImage(img, bw, bh, useDither, useEdge) {
+        const sf=3, sw=bw*sf, sh=bh*sf;
+        const tc = document.createElement('canvas');
+        tc.width=sw; tc.height=sh;
+        const tctx = tc.getContext('2d');
+        tctx.imageSmoothingEnabled=true;
+        tctx.imageSmoothingQuality='high';
+        const ratio = img.width/img.height, cratio = sw/sh;
+        let dw,dh,ox,oy;
+        if (ratio>cratio) { dh=sh; dw=dh*ratio; ox=-(dw-sw)/2; oy=0; }
+        else { dw=sw; dh=dw/ratio; ox=0; oy=-(dh-sh)/2; }
+        tctx.fillStyle='#fff'; tctx.fillRect(0,0,sw,sh);
+        tctx.drawImage(img,ox,oy,dw,dh);
+        const oc = document.createElement('canvas');
+        oc.width=bw; oc.height=bh;
+        const octx = oc.getContext('2d');
+        octx.imageSmoothingEnabled=true; octx.imageSmoothingQuality='high';
+        octx.drawImage(tc,0,0,sw,sh,0,0,bw,bh);
+        const idata = octx.getImageData(0,0,bw,bh).data;
+        const pixels = [];
+        for (let i=0; i<idata.length; i+=4) {
+            const a=idata[i+3];
+            if (a<128) pixels.push([255,255,255]);
+            else if (a<255) {
+                const af=a/255;
+                pixels.push([
+                    Math.round(idata[i]*af+255*(1-af)),
+                    Math.round(idata[i+1]*af+255*(1-af)),
+                    Math.round(idata[i+2]*af+255*(1-af))
+                ]);
+            } else pixels.push([idata[i], idata[i+1], idata[i+2]]);
+        }
+        if (maxColors<FULL_BEAD_COLORS.length) activeColors = reduceColors(pixels, bw, bh, maxColors);
+        let edgeMap = null;
+        if (useEdge) edgeMap = detectEdges(pixels, bw, bh);
+        const matched = useDither ? applyDithering(pixels, bw, bh, edgeMap) : applyDirectMatch(pixels, bw, bh);
+        const usage = {};
+        for (const m of matched) {
+            const cid = activeColors[m.colorIdx].id;
+            usage[cid] = (usage[cid]||0)+1;
+        }
+        return { width:bw, height:bh, pixels:matched, usage };
+    }
+
+    function renderToCanvas(map, cs, grid, nums, ruler, intv, bgc) {
+        const {width, height, pixels} = map;
+        const glw = grid ? Math.max(1, Math.round(cs/12)) : 0;
+        let rlw=0, rth=0;
+        if (ruler) {
+            const md = Math.max(String(width).length, String(height).length);
+            if (intv===1) { rlw=Math.max(28, cs*0.9+md*5.5); rth=Math.max(20, cs*0.65+10); }
+            else { rlw=Math.max(24, cs*1.2+md*4); rth=Math.max(18, cs*0.7+8); }
+        }
+        const gw = width*cs + (width-1)*glw, gh = height*cs + (height-1)*glw;
+        const tw = rlw+gw, th = rth+gh;
+        outputCanvas.width = tw; outputCanvas.height = th;
+        outputCanvas.style.display = 'block';
+        const ctx = outputCanvas.getContext('2d');
+        const bgColors = {white:[245,243,240], light:[220,218,215], dark:[80,77,74]};
+        const bgrgb = bgColors[bgc]||bgColors.white;
+        const txc = bgc==='dark'?'#e0dcd8':'#5c554e';
+        const lc = bgc==='dark'?'rgba(255,255,255,0.15)':'rgba(0,0,0,0.12)';
+        ctx.fillStyle='#fff'; ctx.fillRect(0,0,tw,th);
+        if (ruler) {
+            ctx.fillStyle=`rgb(${bgrgb})`;
+            ctx.fillRect(0,0,rlw,rth); ctx.strokeStyle=lc; ctx.lineWidth=1; ctx.strokeRect(0,0,rlw,rth);
+            ctx.fillRect(rlw,0,gw,rth);
+            ctx.fillRect(0,rth,rlw,gh);
+            const tfs = Math.max(6, Math.min(cs*0.5,10));
+            ctx.font = `bold ${tfs}px "Segoe UI", sans-serif`; ctx.textBaseline='middle';
+            const ec = intv===1;
+            for (let x=0; x<width; x++) {
+                const cx = rlw + x*(cs+glw) + cs/2;
+                const showL = ec || x===0 || x===width-1 || (x+1)%intv===0;
+                const showD = !ec && !showL && (intv<=5 || (x+1)%5===0);
+                ctx.strokeStyle=lc; ctx.lineWidth=0.5;
+                ctx.beginPath(); ctx.moveTo(cx, rth-3); ctx.lineTo(cx, rth); ctx.stroke();
+                if (showL) {
+                    ctx.fillStyle=txc; ctx.textAlign='center';
+                    const lbl = String(x+1);
+                    if (ec && cs<12 && lbl.length>1) { ctx.save(); ctx.translate(cx, rth/2); ctx.rotate(-Math.PI/2); ctx.fillText(lbl,0,0); ctx.restore(); }
+                    else ctx.fillText(lbl, cx, rth/2);
+                } else if (showD) { ctx.fillStyle=txc; ctx.fillText('·', cx, rth/2); }
+            }
+            for (let y=0; y<height; y++) {
+                const cy = rth + y*(cs+glw) + cs/2;
+                const showL = ec || y===0 || y===height-1 || (y+1)%intv===0;
+                const showD = !ec && !showL && (intv<=5 || (y+1)%5===0);
+                ctx.strokeStyle=lc; ctx.lineWidth=0.5;
+                ctx.beginPath(); ctx.moveTo(rlw-3, cy); ctx.lineTo(rlw, cy); ctx.stroke();
+                if (showL) {
+                    ctx.fillStyle=txc; ctx.textAlign='center';
+                    const lbl = String(y+1);
+                    if (ec) { const fs=Math.max(5,Math.min(cs*0.48,9)); ctx.font=`bold ${fs}px "Segoe UI", sans-serif`; }
+                    ctx.fillText(lbl, rlw/2, cy);
+                } else if (showD) { ctx.fillStyle=txc; ctx.fillText('·', rlw/2, cy); }
+            }
+            ctx.fillStyle=txc; ctx.font=`bold ${tfs}px "Segoe UI", sans-serif`;
+            ctx.textAlign='center'; ctx.textBaseline='middle';
+            ctx.fillText('↘', rlw/2, rth/2);
+        }
+        for (let y=0; y<height; y++) {
+            for (let x=0; x<width; x++) {
+                const p = pixels[y*width+x];
+                const px = rlw + x*(cs+glw), py = rth + y*(cs+glw);
+                ctx.fillStyle = `rgb(${p.r},${p.g},${p.b})`;
+                ctx.fillRect(px, py, cs, cs);
+                if (nums && cs>=8) {
+                    const cid = activeColors[p.colorIdx].id;
+                    const fs = Math.max(6, Math.min(cs*0.45,11));
+                    ctx.fillStyle = (0.299*p.r+0.587*p.g+0.114*p.b)/255>0.55 ? 'rgba(0,0,0,0.75)' : 'rgba(255,255,255,0.85)';
+                    ctx.font = `bold ${fs}px "Segoe UI", sans-serif`;
+                    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText(cid, px+cs/2, py+cs/2);
+                }
+            }
+        }
+        if (grid && glw>0 && width>1 && height>1) {
+            ctx.fillStyle = 'rgba(0,0,0,0.25)';
+            for (let y=1; y<height; y++) ctx.fillRect(rlw, rth+y*(cs+glw)-glw, gw, glw);
+            for (let x=1; x<width; x++) ctx.fillRect(rlw+x*(cs+glw)-glw, rth, glw, gh);
+        }
+    }
+
+    function updatePlaceholder(s) { placeholder.style.display = s?'block':'none'; outputCanvas.style.display = s?'none':'block'; }
+    function updateLegend() {
+        if (!colorUsage) { legendCard.style.display='none'; return; }
+        legendCard.style.display='block';
+        const total = Object.values(colorUsage).reduce((a,b)=>a+b,0);
+        const used = activeColors.map(c=>({...c, count:colorUsage[c.id]||0})).filter(c=>c.count>0).sort((a,b)=>b.count-a.count);
+        legendGrid.innerHTML = used.map(c=>`<div class="legend-item"><div class="legend-swatch" style="background:rgb(${c.rgb})"></div><div class="legend-info"><div class="color-name">${c.id} · ${c.name}</div><div class="color-count">${c.count}颗 (${(c.count/total*100).toFixed(1)}%)</div></div></div>`).join('');
+    }
+    function showToast(m) { toast.textContent=m; toast.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>toast.classList.remove('show'),2200); }
+    function setProgress(p) { progressFill.style.width=p+'%'; }
+    function rerenderCanvas() {
+        if (!colorMap) return;
+        currentCellSize = parseInt(cellSizeSlider.value);
+        renderToCanvas(colorMap, currentCellSize, showGridCheck.checked, showNumbersCheck.checked, embedRulerCheck.checked, currentRulerInterval, rulerBgColorSelect.value);
+        updatePlaceholder(false);
+    }
+    function updateRulerUI(v) { document.querySelectorAll('.ruler-interval-btn').forEach(b=>b.classList.toggle('active', parseInt(b.dataset.interval)===v)); }
+    function handleImageLoad(file) {
+        if (!file || !file.type.match(/image\/(jpeg|png|webp|heic|heif|bmp|gif)/)) { showToast('⚠️ 请上传有效的图片文件'); return; }
+        const reader = new FileReader();
+        reader.onload = e => {
+            const img = new Image();
+            img.onload = () => {
+                uploadedImage = img;
+                previewThumb.src = e.target.result;
+                previewThumb.classList.add('visible');
+                updateBeadHeight();
+                showToast('✅ 照片已上传，点击生成像素图');
+                generatePattern();
+            };
+            img.onerror = () => showToast('⚠️ 图片加载失败');
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+    function updateBeadHeight() {
+        if (!uploadedImage) { beadHeightVal.textContent='--'; totalBeadsVal.textContent='--'; return; }
+        const bw = parseInt(beadWidthSlider.value);
+        const bh = Math.max(1, Math.round(bw * uploadedImage.height / uploadedImage.width));
+        beadHeightVal.textContent = bh;
+        totalBeadsVal.textContent = (bw*bh).toLocaleString();
+        currentBeadWidth = bw; currentBeadHeight = bh;
+    }
+    async function generatePattern() {
+        if (!uploadedImage) { showToast('⚠️ 请先上传一张照片'); return; }
+        if (isProcessing) return;
+        isProcessing = true; progressBar.classList.add('active'); setProgress(0);
+        const bw = parseInt(beadWidthSlider.value);
+        const bh = Math.max(1, Math.round(bw * uploadedImage.height / uploadedImage.width));
+        beadHeightVal.textContent = bh; totalBeadsVal.textContent = (bw*bh).toLocaleString();
+        activeColors = [...FULL_BEAD_COLORS];
+        setProgress(30);
+        setTimeout(() => {
+            colorMap = processImage(uploadedImage, bw, bh, ditherModeCheck.checked, edgeEnhanceCheck.checked);
+            colorUsage = colorMap.usage;
+            setProgress(70);
+            rerenderCanvas(); updateLegend();
+            setProgress(100);
+            const uc = Object.keys(colorUsage).length;
+            showToast(`✅ 已生成 ${bw}×${bh} 像素图（${(bw*bh).toLocaleString()}颗珠子 · ${uc}种颜色）`);
+            setTimeout(() => { progressBar.classList.remove('active'); setProgress(0); isProcessing=false; }, 500);
+        }, 100);
+    }
+    function downloadPNG() {
+        if (!colorMap) { showToast('⚠️ 请先生成像素图'); return; }
+        renderToCanvas(colorMap, 24, showGridCheck.checked, showNumbersCheck.checked, embedRulerCheck.checked, currentRulerInterval, rulerBgColorSelect.value);
+        setTimeout(() => {
+            outputCanvas.toBlob(blob => {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `拼豆像素图_${currentBeadWidth}x${currentBeadHeight}.png`;
+                document.body.appendChild(a); a.click(); a.remove();
+                URL.revokeObjectURL(url);
+                showToast('💾 高清图片已下载！');
+                rerenderCanvas();
+            }, 'image/png', 1.0);
+        }, 100);
+    }
+    function printPattern() {
+        if (!colorMap) { showToast('⚠️ 请先生成像素图'); return; }
+        renderToCanvas(colorMap, 20, true, true, embedRulerCheck.checked, currentRulerInterval, rulerBgColorSelect.value);
+        printInfo.style.display='block';
+        setTimeout(() => { window.print(); setTimeout(() => { printInfo.style.display='none'; rerenderCanvas(); }, 500); }, 300);
+    }
+    function resetAll() {
+        uploadedImage=null; colorMap=null; colorUsage=null; activeColors=[...FULL_BEAD_COLORS];
+        currentBeadWidth=64; currentBeadHeight=64; currentCellSize=12; currentRulerInterval=10;
+        beadWidthSlider.value=64; beadWidthVal.textContent='64'; beadHeightVal.textContent='--'; totalBeadsVal.textContent='--';
+        cellSizeSlider.value=12; cellSizeVal.textContent='12';
+        embedRulerCheck.checked=false; rulerSettings.style.display='none'; rulerBgColorSelect.value='white';
+        updateRulerUI(10);
+        showGridCheck.checked=true; showNumbersCheck.checked=false; ditherModeCheck.checked=false; edgeEnhanceCheck.checked=false;
+        previewThumb.classList.remove('visible'); previewThumb.src='';
+        updatePlaceholder(true); legendCard.style.display='none'; legendGrid.innerHTML='';
+        printInfo.style.display='none'; fileInput.value='';
+        setProgress(0); progressBar.classList.remove('active'); isProcessing=false;
+        updateSizeUI(64); updateColorUI(218); maxColors=218;
+        showToast('🔄 已重置');
+    }
+    function updateSizeUI(w) { document.querySelectorAll('.size-preset').forEach(b=>b.classList.toggle('active', parseInt(b.dataset.width)===w)); }
+    function updateColorUI(c) { document.querySelectorAll('.color-reduction-btn').forEach(b=>b.classList.toggle('active', parseInt(b.dataset.colors)===c)); }
+
+    // 事件绑定
+    fileInput.addEventListener('change', e => { if (e.target.files?.[0]) handleImageLoad(e.target.files[0]); });
+    uploadZone.addEventListener('click', e => { if (e.target.tagName !== 'LABEL' && !e.target.closest('label')) fileInput.click(); });
+    document.addEventListener('dragover', e => { e.preventDefault(); e.stopPropagation(); });
+    document.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); if (uploadZone.contains(e.target)) { uploadZone.classList.remove('drag-over'); if (e.dataTransfer.files?.[0]) handleImageLoad(e.dataTransfer.files[0]); } });
+    uploadZone.addEventListener('dragover', e => { e.preventDefault(); e.stopPropagation(); uploadZone.classList.add('drag-over'); });
+    uploadZone.addEventListener('dragleave', e => { e.preventDefault(); e.stopPropagation(); if (!uploadZone.contains(e.relatedTarget)) uploadZone.classList.remove('drag-over'); });
+    uploadZone.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); uploadZone.classList.remove('drag-over'); if (e.dataTransfer.files?.[0]) handleImageLoad(e.dataTransfer.files[0]); });
+    sizePresets.addEventListener('click', e => { if (e.target.classList.contains('size-preset')) { const w = parseInt(e.target.dataset.width); beadWidthSlider.value=w; beadWidthVal.textContent=w; updateSizeUI(w); updateBeadHeight(); if (uploadedImage) generatePattern(); } });
+    colorReductionGroup.addEventListener('click', e => { if (e.target.classList.contains('color-reduction-btn')) { maxColors=parseInt(e.target.dataset.colors); updateColorUI(maxColors); if (uploadedImage) generatePattern(); } });
+    rulerIntervalPresets.addEventListener('click', e => { if (e.target.classList.contains('ruler-interval-btn')) { currentRulerInterval=parseInt(e.target.dataset.interval); updateRulerUI(currentRulerInterval); if (colorMap) rerenderCanvas(); } });
+    beadWidthSlider.addEventListener('input', () => { beadWidthVal.textContent=beadWidthSlider.value; updateBeadHeight(); updateSizeUI(parseInt(beadWidthSlider.value)); });
+    beadWidthSlider.addEventListener('change', () => { if (uploadedImage) generatePattern(); });
+    cellSizeSlider.addEventListener('input', () => { cellSizeVal.textContent=cellSizeSlider.value; if (colorMap) rerenderCanvas(); });
+    embedRulerCheck.addEventListener('change', () => { rulerSettings.style.display=embedRulerCheck.checked?'block':'none'; if (colorMap) rerenderCanvas(); });
+    rulerBgColorSelect.addEventListener('change', () => { if (colorMap) rerenderCanvas(); });
+    showGridCheck.addEventListener('change', () => { if (colorMap) rerenderCanvas(); });
+    showNumbersCheck.addEventListener('change', () => { if (colorMap) rerenderCanvas(); });
+    ditherModeCheck.addEventListener('change', () => { if (uploadedImage) generatePattern(); });
+    edgeEnhanceCheck.addEventListener('change', () => { if (uploadedImage) generatePattern(); });
+    btnGenerate.addEventListener('click', generatePattern);
+    btnDownload.addEventListener('click', downloadPNG);
+    btnPrint.addEventListener('click', printPattern);
+    btnReset.addEventListener('click', resetAll);
+    document.addEventListener('keydown', e => {
+        if ((e.ctrlKey||e.metaKey) && e.key==='Enter') { e.preventDefault(); generatePattern(); }
+        if ((e.ctrlKey||e.metaKey) && e.key==='s') { e.preventDefault(); downloadPNG(); }
+        if ((e.ctrlKey||e.metaKey) && e.key==='p') { e.preventDefault(); printPattern(); }
+    });
+
+    updatePlaceholder(true);
+    beadWidthVal.textContent='64'; cellSizeVal.textContent='12';
+    beadHeightVal.textContent='--'; totalBeadsVal.textContent='--';
+    updateSizeUI(64); updateColorUI(218); updateRulerUI(10);
+})();
+</script>
+</body>
+</html>
